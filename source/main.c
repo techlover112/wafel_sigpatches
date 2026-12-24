@@ -1,34 +1,25 @@
-#include <stdlib.h>
-#include <stdio.h>
-#include <string.h>
-#include <stdarg.h>
-#include <wafel/dynamic.h>
-#include <wafel/ios_dynamic.h>
-#include <wafel/utils.h>
+/* SigpatchesModuleWiiU for Stroopwafel via ISFShax
+ * Embeds the four kernel patches (Mocha CFW bypass)
+ */
 #include <wafel/patch.h>
-#include <wafel/ios/svc.h>
 
-#include "loadfile_patch.h"
+#define VALUE_A 0xe3a00000   // mov r0, #0
+#define VALUE_B 0xe12fff1e  // bx lr
+#define VALUE_C 0x20004770  // mov r0, #0; bx lr
 
-// This fn runs before everything else in kernel mode.
-// It should be used to do extremely early patches
-// (ie to BSP and kernel, which launches before MCP)
-// It jumps to the real IOS kernel entry on exit.
-__attribute__((target("arm")))
-void kern_main()
+/* Runs before everything else in kernel mode.
+ * Performs the kernel writes and returns.
+ */
+void kern_main(void)
 {
-    // Make sure relocs worked fine and mappings are good
-    debug_printf("we in here payloader plugin kern %p\n", kern_main);
-
-    debug_printf("init_linking symbol at: %08x\n", wafel_find_symbol("init_linking"));
-
-    loadfile_install_patches();
+    U32_PATCH_K(0x5014cac, VALUE_C);    // patch_MCP_authentication_check
+    U32_PATCH_K(0x5052c44, VALUE_A);    // patch_IOSC_VerifyPubkeySign - u32 1
+    U32_PATCH_K(0x5052c48, VALUE_B);    // patch_IOSC_VerifyPubkeySign - u32 2
+    U32_PATCH_K(0x5052a90, VALUE_A);    // patch_cert_verification - u32 1
+    U32_PATCH_K(0x5052a94, VALUE_B);    // patch_cert_verification - u32 2
+    U32_PATCH_K(0x5054d6c, VALUE_A);    // patch_cached_cert_check - u32 1
+    U32_PATCH_K(0x5054d70, VALUE_B);    // patch_cached_cert_check - u32 2
 }
 
-// This fn runs before MCP's main thread, and can be used
-// to perform late patches and spawn threads under MCP.
-// It must return.
-void mcp_main()
-{
-
-}
+/* MCP thread runs after the MCP main thread starts; no-op for now. */
+void mcp_main(void) { }
